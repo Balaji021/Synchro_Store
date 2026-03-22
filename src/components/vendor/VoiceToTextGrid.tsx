@@ -74,12 +74,43 @@ export function VoiceToTextGrid({
     return (
       <div className={`voice-to-text-grid rounded-lg border border-border p-6 bg-card ${className}`}>
         <h3 className="text-lg font-semibold mb-4">{title}</h3>
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="mb-4">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            Speech Recognition is not supported in your browser. Please use Chrome, Edge, or Safari for voice input functionality.
+            {error || 'Speech Recognition is not supported in your browser. You can type manually below to test the voice command flow.'}
           </AlertDescription>
         </Alert>
+
+        <div className="space-y-4">
+          <div className="bg-background rounded-lg border border-input p-4">
+            <textarea
+              className="w-full bg-transparent border-none focus:outline-none resize-none min-h-[100px]"
+              placeholder="Type your command here to simulate voice input..."
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+            />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button
+              onClick={handleClear}
+              variant="outline"
+              size="sm"
+              disabled={!transcript}
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Clear
+            </Button>
+            <Button
+              onClick={handleCapture}
+              variant="secondary"
+              size="sm"
+              disabled={!transcript}
+            >
+              Simulate Capture
+            </Button>
+          </div>
+        </div>
       </div>
     );
   }

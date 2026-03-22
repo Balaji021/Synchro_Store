@@ -26,7 +26,7 @@ export function ProductCard({ product, stock = 0, onStockUpdate }: ProductCardPr
   const handleAddToCart = () => {
     if (stock > 0) {
       addItem(product);
-      onStockUpdate?.(product.id, -1);
+      // Context handles stock update
     }
   };
 
@@ -41,11 +41,11 @@ export function ProductCard({ product, stock = 0, onStockUpdate }: ProductCardPr
     if (cartQuantity > 1) {
       // If more than 1 in cart, just decrease quantity
       updateQuantity(product.id, cartQuantity - 1);
-      onStockUpdate?.(product.id, 1); // Increase stock immediately
+      // Context handles stock update
     } else if (cartQuantity === 1) {
       // If only 1 in cart, remove it completely
       removeItem(product.id);
-      onStockUpdate?.(product.id, 1); // Return stock for removed item
+      // Context handles stock update
     }
   };
 
@@ -64,7 +64,7 @@ export function ProductCard({ product, stock = 0, onStockUpdate }: ProductCardPr
           {cartQuantity}
         </div>
       )}
-      
+
       <div className="aspect-square rounded-lg overflow-hidden mb-3 bg-muted relative">
         <img
           src={product.image}
@@ -75,7 +75,7 @@ export function ProductCard({ product, stock = 0, onStockUpdate }: ProductCardPr
       <h3 className="font-medium text-foreground truncate">{product.name}</h3>
       <p className="text-sm text-muted-foreground">
         {formatPrice(product.price)}
-        {(product.measurementType === 'WEIGHT' || 
+        {(product.measurementType === 'WEIGHT' ||
           product.name.toLowerCase().includes('tomato') ||
           product.name.toLowerCase().includes('onion') ||
           product.name.toLowerCase().includes('potato') ||
@@ -104,14 +104,14 @@ export function ProductCard({ product, stock = 0, onStockUpdate }: ProductCardPr
       <div className="mt-1">
         <span className={cn(
           'text-xs font-medium px-2 py-1 rounded-full',
-          stock > 5 ? 'bg-green-100 text-green-800' : 
-          stock > 0 ? 'bg-yellow-100 text-yellow-800' : 
-          'bg-red-100 text-red-800'
+          stock > 5 ? 'bg-green-100 text-green-800' :
+            stock > 0 ? 'bg-yellow-100 text-yellow-800' :
+              'bg-red-100 text-red-800'
         )}>
           Stock: {stock}
         </span>
       </div>
-      
+
       {/* Quick actions for items in cart */}
       {isInCart && (
         <div className="mt-2 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">

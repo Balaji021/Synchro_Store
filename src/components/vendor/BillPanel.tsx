@@ -34,7 +34,7 @@ const formatPrice = (price: number) => {
 const getUnitType = (product: Product) => {
   const name = product.name.toLowerCase();
   const category = product.category?.toLowerCase() || '';
-  
+
   // Check if it's a weight-based product
   const isWeightProduct = (
     name.includes('tomato') || name.includes('onion') || name.includes('potato') ||
@@ -45,17 +45,17 @@ const getUnitType = (product: Product) => {
     name.includes('chicken') || name.includes('mutton') || name.includes('beef') ||
     name.includes('fish') || name.includes('meat') || name.includes('lamb')
   );
-  
+
   const isDairyProduct = (
     name.includes('butter') || name.includes('cheese') || name.includes('milk') ||
     name.includes('cream') || name.includes('yogurt') || name.includes('ghee') ||
     name.includes('paneer')
   );
-  
+
   if (isWeightProduct && !isDairyProduct) {
     return 'kg';
   }
-  
+
   return 'units';
 };
 
@@ -69,7 +69,7 @@ export function BillPanel({ onStockUpdate, products = [], inventory = [] }: Bill
     clearBill,
     getTotal,
     getPendingStockChanges,
-    clearPendingStockChanges,
+    removeProcessedStockChanges,
   } = useBilling();
 
   // Get current product price
@@ -78,7 +78,7 @@ export function BillPanel({ onStockUpdate, products = [], inventory = [] }: Bill
     if (product) {
       return product.price;
     }
-    
+
     // Fallback to the cached price from the item if product not found
     const item = items.find(item => item.productId === productId);
     return item ? item.price : 0;
@@ -87,12 +87,12 @@ export function BillPanel({ onStockUpdate, products = [], inventory = [] }: Bill
   const handleDecreaseQuantity = (productId: string, currentQuantity: number) => {
     if (currentQuantity > 1) {
       updateQuantity(productId, currentQuantity - 1);
-      onStockUpdate?.(productId, 1); // Increase stock immediately
+      // Context will handle stock update via pending changes
     } else if (currentQuantity === 1) {
       // If removing the last item, we need to handle this differently
       // For now, just update quantity to 0 (which should remove the item)
       updateQuantity(productId, 0);
-      onStockUpdate?.(productId, 1); // Return stock for the removed item
+      // Context will handle stock update via pending changes
     }
   };
 
@@ -103,16 +103,16 @@ export function BillPanel({ onStockUpdate, products = [], inventory = [] }: Bill
       toast.error('Product not found in inventory');
       return;
     }
-    
+
     // Check if adding one more item would exceed available stock
     const currentBillQuantity = items.find(item => item.productId === productId)?.quantity || 0;
     if (currentBillQuantity >= inventoryItem.quantity) {
       toast.error(`Insufficient stock. Only ${inventoryItem.quantity} units available.`);
       return;
     }
-    
+
     updateQuantity(productId, currentQuantity + 1);
-    onStockUpdate?.(productId, -1); // Decrease stock immediately
+    // Context will handle stock update via pending changes
   };
 
   // Calculate total using current prices
@@ -128,7 +128,7 @@ export function BillPanel({ onStockUpdate, products = [], inventory = [] }: Bill
     items.forEach(item => {
       onStockUpdate?.(item.productId, item.quantity);
     });
-    
+
     // Clear the bill
     clearBill();
   };
@@ -138,19 +138,16 @@ export function BillPanel({ onStockUpdate, products = [], inventory = [] }: Bill
       toast.error('Add at least one item to the bill');
       return;
     }
-    
+
     try {
       // Get pending stock changes to ensure inventory is properly updated
       const pendingChanges = getPendingStockChanges();
-      
+
       // Apply any remaining stock changes to inventory
-      if (pendingChanges.length > 0) {
-        console.log('Applying pending stock changes:', pendingChanges);
-        pendingChanges.forEach(change => {
-          onStockUpdate?.(change.productId, change.quantityChange);
-        });
-      }
-      
+      // We no longer flush here because VendorBilling handles it via effect and queue.
+      // Flushing here causes race conditions and double counting.
+
+
       // Create bill data
       const billData = {
         vendorId: '1', // Hardcoded for now, should come from auth context
@@ -173,16 +170,16 @@ export function BillPanel({ onStockUpdate, products = [], inventory = [] }: Bill
           createdAt: new Date().toISOString()
         }))
       };
-      
+
       console.log('Saving bill data:', billData);
-      
+
       // Save bill to database
       await createBill(billData);
-      
+
       toast.success(`Bill ${billData.billNumber} saved successfully! Inventory updated.`);
-      
+
       // Clear pending stock changes and bill
-      clearPendingStockChanges();
+      // removeProcessedStockChanges([]); // Already handled above
       clearBill();
     } catch (error) {
       console.error('Error saving bill:', error);
@@ -207,7 +204,7 @@ export function BillPanel({ onStockUpdate, products = [], inventory = [] }: Bill
           items.map((item) => {
             const currentPrice = getProductPrice(item.productId);
             const itemTotal = currentPrice * item.quantity;
-            
+
             return (
               <div key={item.productId} className="flex items-center gap-3">
                 <div className="flex-1 min-w-0">
@@ -216,7 +213,7 @@ export function BillPanel({ onStockUpdate, products = [], inventory = [] }: Bill
                     {formatPrice(currentPrice)} × {item.quantity} {getUnitType(item.product)}
                   </p>
                 </div>
-                
+
                 <div className="flex items-center gap-2">
                   <Button
                     variant="outline"
@@ -236,7 +233,7 @@ export function BillPanel({ onStockUpdate, products = [], inventory = [] }: Bill
                     <Plus className="h-3 w-3" />
                   </Button>
                 </div>
-                
+
                 <span className="font-medium w-16 text-right">
                   {formatPrice(itemTotal)}
                 </span>

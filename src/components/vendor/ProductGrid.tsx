@@ -12,11 +12,30 @@ interface ProductGridProps {
   inventory?: InventoryItem[];
   onStockUpdate?: (productId: string, quantityChange: number) => void;
   onRefresh?: () => void;
+  searchQuery?: string;
+  onSearchChange?: (query: string) => void;
 }
 
-export function ProductGrid({ products, inventory = [], onStockUpdate, onRefresh }: ProductGridProps) {
-  const [searchQuery, setSearchQuery] = useState('');
+export function ProductGrid({ 
+  products, 
+  inventory = [], 
+  onStockUpdate, 
+  onRefresh,
+  searchQuery: externalSearchQuery,
+  onSearchChange
+}: ProductGridProps) {
+  const [internalSearchQuery, setInternalSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+
+  // Use external state if provided, otherwise use internal state
+  const searchQuery = externalSearchQuery !== undefined ? externalSearchQuery : internalSearchQuery;
+  const handleSearchChange = (value: string) => {
+    if (onSearchChange) {
+      onSearchChange(value);
+    } else {
+      setInternalSearchQuery(value);
+    }
+  };
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -65,7 +84,7 @@ export function ProductGrid({ products, inventory = [], onStockUpdate, onRefresh
             type="text"
             placeholder="Search products..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => handleSearchChange(e.target.value)}
             className="pl-10"
           />
         </div>

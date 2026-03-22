@@ -17,9 +17,9 @@ export const getProducts = async () => {
     .select('*')
     .eq('is_active', true)
     .order('name')
-  
+
   if (error) throw error
-  
+
   // Map database fields to TypeScript interface
   return data.map(item => ({
     ...item,
@@ -35,7 +35,7 @@ export const checkProductExists = async (id: string, code: string) => {
     .select('id, code')
     .or(`id.eq.${id},code.eq.${code}`)
     .limit(1)
-  
+
   if (error) throw error
   return data.length > 0
 }
@@ -46,7 +46,7 @@ export const addProduct = async (product: Omit<Product, 'created_at' | 'updated_
   if (exists) {
     throw new Error(`Product with ID '${product.id}' or code '${product.code}' already exists`)
   }
-  
+
   // Map TypeScript interface to database fields (exclude isActive, use is_active)
   const dbProduct = {
     id: product.id,
@@ -57,13 +57,13 @@ export const addProduct = async (product: Omit<Product, 'created_at' | 'updated_
     category: product.category,
     is_active: product.isActive
   }
-  
+
   const { data, error } = await supabase
     .from('products')
     .insert(dbProduct)
     .select()
     .single()
-  
+
   if (error) {
     // Handle duplicate key error specifically
     if (error.code === '23505' || error.message.includes('duplicate key')) {
@@ -71,7 +71,7 @@ export const addProduct = async (product: Omit<Product, 'created_at' | 'updated_
     }
     throw error
   }
-  
+
   // Map database response back to TypeScript interface
   return {
     ...data,
@@ -86,7 +86,7 @@ export const updateProduct = async (id: string, updates: Partial<Product>) => {
     .eq('id', id)
     .select()
     .single()
-  
+
   if (error) throw error
   return data as Product
 }
@@ -101,12 +101,12 @@ export const deleteProduct = async (id: string) => {
   // Then delete the product
   const { data, error } = await supabase
     .from('products')
-    .update({ 
-      is_active: false, 
-      updated_at: getISTTimestamp() 
+    .update({
+      is_active: false,
+      updated_at: getISTTimestamp()
     })
     .eq('id', id);
-  
+
   if (error) {
     console.error('Error deleting product:', error);
     throw error;
@@ -121,15 +121,15 @@ export const getInventory = async (vendorId?: string) => {
       *,
       product:products(*)
     `)
-  
+
   if (vendorId) {
     query = query.eq('vendor_id', vendorId)
   }
-  
+
   const { data, error } = await query.order('last_updated', { ascending: false })
-  
+
   if (error) throw error
-  
+
   // Map database fields to TypeScript interface
   return data.map(item => ({
     ...item,
@@ -146,6 +146,34 @@ export const getInventory = async (vendorId?: string) => {
   })) as InventoryItem[]
 }
 
+export const getInventoryItemByProductId = async (productId: string, vendorId: string = '1') => {
+  const { data, error } = await supabase
+    .from('inventory')
+    .select(`
+      *,
+      product:products(*)
+    `)
+    .eq('product_id', productId)
+    .eq('vendor_id', vendorId)
+    .single()
+
+  if (error) throw error
+
+  return {
+    ...data,
+    productId: data.product_id,
+    lastUpdated: data.last_updated,
+    lowStockThreshold: data.low_stock_threshold,
+    reorderLevel: data.reorder_level,
+    location: data.location,
+    status: data.status,
+    lastRestocked: data.last_restocked,
+    supplierName: data.supplier_name,
+    supplierContact: data.supplier_contact,
+    vendorId: data.vendor_id
+  } as InventoryItem
+}
+
 // Check if inventory item already exists for a product
 export const checkInventoryItemExists = async (productId: string, vendorId: string = '1') => {
   const { data, error } = await supabase
@@ -154,7 +182,7 @@ export const checkInventoryItemExists = async (productId: string, vendorId: stri
     .eq('product_id', productId)
     .eq('vendor_id', vendorId)
     .limit(1)
-  
+
   if (error) throw error
   return data.length > 0
 }
@@ -165,7 +193,7 @@ export const addInventoryItem = async (item: Omit<InventoryItem, 'id' | 'lastUpd
   if (exists) {
     throw new Error(`Inventory item for product '${item.productId}' already exists`)
   }
-  
+
   // Map TypeScript interface to database fields
   const dbItem = {
     id: `inv-${item.productId}-${Date.now()}`, // Generate unique ID
@@ -177,7 +205,7 @@ export const addInventoryItem = async (item: Omit<InventoryItem, 'id' | 'lastUpd
     supplier_name: item.supplierName,
     supplier_contact: item.supplierContact
   }
-  
+
   const { data, error } = await supabase
     .from('inventory')
     .insert(dbItem)
@@ -186,7 +214,7 @@ export const addInventoryItem = async (item: Omit<InventoryItem, 'id' | 'lastUpd
       product:products(*)
     `)
     .single()
-  
+
   if (error) {
     // Handle duplicate key error specifically
     if (error.code === '23505' || error.message.includes('duplicate key')) {
@@ -194,7 +222,7 @@ export const addInventoryItem = async (item: Omit<InventoryItem, 'id' | 'lastUpd
     }
     throw error
   }
-  
+
   // Map database response back to TypeScript interface
   return {
     ...data,
@@ -209,10 +237,10 @@ export const updateInventoryItem = async (id: string, updates: Partial<Inventory
   const dbUpdates: any = {
     last_updated: getISTTimestamp()
   }
-  
+
   if (updates.quantity !== undefined) dbUpdates.quantity = updates.quantity
   if (updates.lowStockThreshold !== undefined) dbUpdates.low_stock_threshold = updates.lowStockThreshold
-  
+
   const { data, error } = await supabase
     .from('inventory')
     .update(dbUpdates)
@@ -222,9 +250,9 @@ export const updateInventoryItem = async (id: string, updates: Partial<Inventory
       product:products(*)
     `)
     .single()
-  
+
   if (error) throw error
-  
+
   // Map database response back to TypeScript interface
   return {
     ...data,
@@ -239,7 +267,7 @@ export const deleteInventoryItem = async (id: string) => {
     .from('inventory')
     .delete()
     .eq('id', id)
-  
+
   if (error) throw error
 }
 
@@ -250,7 +278,7 @@ export const getVendors = async () => {
     .select('*')
     .eq('is_active', true)
     .order('name')
-  
+
   if (error) throw error
   return data as Vendor[]
 }
@@ -290,7 +318,7 @@ export const subscribeToProducts = (callback: (payload: any) => void) => {
 // Bills
 export const createBill = async (bill: Omit<Bill, 'id' | 'createdAt' | 'updatedAt'> & { items: Omit<BillItem, 'id' | 'billId' | 'createdAt'>[] }) => {
   console.log('createBill called with:', bill);
-  
+
   // First create the bill
   const { data: billData, error: billError } = await supabase
     .from('bills')
@@ -307,14 +335,14 @@ export const createBill = async (bill: Omit<Bill, 'id' | 'createdAt' | 'updatedA
     })
     .select()
     .single()
-  
+
   if (billError) {
     console.error('Bill creation error:', billError);
     throw billError
   }
-  
+
   console.log('Bill created successfully:', billData);
-  
+
   // Then create the bill items
   const billItems = bill.items.map(item => ({
     id: `item-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`, // Generate unique ID for each item
@@ -325,21 +353,21 @@ export const createBill = async (bill: Omit<Bill, 'id' | 'createdAt' | 'updatedA
     quantity: item.quantity,
     total_price: item.totalPrice,
   }))
-  
+
   console.log('Creating bill items:', billItems);
-  
+
   const { data: itemsData, error: itemsError } = await supabase
     .from('bill_items')
     .insert(billItems)
     .select()
-  
+
   if (itemsError) {
     console.error('Bill items creation error:', itemsError);
     throw itemsError
   }
-  
+
   console.log('Bill items created successfully:', itemsData);
-  
+
   return {
     ...billData,
     items: itemsData
@@ -354,15 +382,15 @@ export const getBills = async (vendorId?: string) => {
       bill_items (*)
     `)
     .order('created_at', { ascending: false })
-  
+
   if (vendorId) {
     query = query.eq('vendor_id', vendorId)
   }
-  
+
   const { data, error } = await query
-  
+
   if (error) throw error
-  
+
   // Map database fields to TypeScript interface
   return data.map(bill => ({
     ...bill,
@@ -396,9 +424,9 @@ export const updateBill = async (id: string, updates: Partial<Bill>) => {
     .eq('id', id)
     .select()
     .single()
-  
+
   if (error) throw error
-  
+
   return data as Bill
 }
 
@@ -407,7 +435,7 @@ export const deleteBill = async (id: string) => {
     .from('bills')
     .delete()
     .eq('id', id)
-  
+
   if (error) throw error
 }
 

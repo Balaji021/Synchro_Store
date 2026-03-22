@@ -39,18 +39,17 @@ export function IconBilling({ products, inventory, onStockUpdate }: IconBillingP
       return;
     }
 
-    // Add to cart and immediately update stock
+    // Add to cart - Context handles stock update
     addItem(product);
-    onStockUpdate(product.id, -1); // Decrease stock immediately
   };
 
   const handleDecreaseQuantity = (productId: string, currentQuantity: number) => {
     if (currentQuantity > 1) {
       updateQuantity(productId, currentQuantity - 1);
-      onStockUpdate(productId, 1); // Increase stock immediately
+      // Context handles stock update
     } else if (currentQuantity === 1) {
       removeItem(productId);
-      onStockUpdate(productId, 1); // Return stock immediately
+      // Context handles stock update
     }
   };
 
@@ -62,7 +61,7 @@ export function IconBilling({ products, inventory, onStockUpdate }: IconBillingP
     }
 
     updateQuantity(productId, (items.find(item => item.productId === productId)?.quantity || 0) + 1);
-    onStockUpdate(productId, -1); // Decrease stock immediately
+    // Context handles stock update
   };
 
   const handleClearBill = () => {
@@ -89,7 +88,7 @@ export function IconBilling({ products, inventory, onStockUpdate }: IconBillingP
               const stock = getProductStock(product.id);
               const isInCart = items.some(item => item.productId === product.id);
               const cartQuantity = items.find(item => item.productId === product.id)?.quantity || 0;
-              
+
               return (
                 <div key={product.id} className="relative">
                   <button
@@ -97,8 +96,8 @@ export function IconBilling({ products, inventory, onStockUpdate }: IconBillingP
                     disabled={stock <= 0}
                     className={cn(
                       'w-full aspect-square rounded-lg border-2 transition-all duration-200 flex flex-col items-center justify-center p-2',
-                      stock > 0 
-                        ? 'border-border hover:border-primary hover:bg-primary/5 cursor-pointer' 
+                      stock > 0
+                        ? 'border-border hover:border-primary hover:bg-primary/5 cursor-pointer'
                         : 'border-muted bg-muted/50 cursor-not-allowed opacity-50',
                       isInCart && 'border-primary bg-primary/10'
                     )}
@@ -118,14 +117,14 @@ export function IconBilling({ products, inventory, onStockUpdate }: IconBillingP
                     </span>
                     <span className={cn(
                       'text-xs px-1 py-0.5 rounded-full mt-1',
-                      stock > 5 ? 'bg-green-100 text-green-700' : 
-                      stock > 0 ? 'bg-yellow-100 text-yellow-700' : 
-                      'bg-red-100 text-red-700'
+                      stock > 5 ? 'bg-green-100 text-green-700' :
+                        stock > 0 ? 'bg-yellow-100 text-yellow-700' :
+                          'bg-red-100 text-red-700'
                     )}>
                       {stock}
                     </span>
                   </button>
-                  
+
                   {isInCart && cartQuantity > 0 && (
                     <div className="absolute -top-2 -right-2 bg-primary text-primary-foreground rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold">
                       {cartQuantity}
@@ -135,7 +134,7 @@ export function IconBilling({ products, inventory, onStockUpdate }: IconBillingP
               );
             })}
           </div>
-          
+
           {availableProducts.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
               No products available with stock
@@ -184,7 +183,7 @@ export function IconBilling({ products, inventory, onStockUpdate }: IconBillingP
                         </p>
                       </div>
                     </div>
-                    
+
                     <div className="flex items-center gap-2">
                       <Button
                         variant="outline"
@@ -211,7 +210,7 @@ export function IconBilling({ products, inventory, onStockUpdate }: IconBillingP
                   </div>
                 );
               })}
-              
+
               <div className="border-t pt-4">
                 <div className="flex items-center justify-between">
                   <span className="text-lg font-semibold">Total</span>

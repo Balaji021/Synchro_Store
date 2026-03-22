@@ -1,5 +1,5 @@
-import { useState, useCallback, useRef } from 'react';
-import { toast } from 'sonner';
+import { useEffect, useState } from 'react';
+import SpeechRecognition, { useSpeechRecognition } from 'react-speech-recognition';
 
 interface UseVoiceToTextOptions {
   language?: string;
@@ -11,128 +11,61 @@ export function useVoiceToText(options: UseVoiceToTextOptions = {}) {
   const {
     language = 'en-US',
     continuous = false,
-    interimResults = true,
   } = options;
 
-  const [isListening, setIsListening] = useState(false);
-  const [transcript, setTranscript] = useState('');
-  const [interimTranscript, setInterimTranscript] = useState('');
+  const {
+    transcript,
+    listening,
+    resetTranscript,
+    browserSupportsSpeechRecognition,
+    isMicrophoneAvailable
+  } = useSpeechRecognition();
+
   const [error, setError] = useState<string | null>(null);
-  const recognitionRef = useRef<any>(null);
-  const isSupportedRef = useRef<boolean>(false);
 
-  // Initialize speech recognition on component mount
-  const initializeRecognition = useCallback(() => {
-    if (recognitionRef.current) return;
-
-    const SpeechRecognition = window.webkitSpeechRecognition || (window as any).SpeechRecognition;
-    
-    if (!SpeechRecognition) {
-      setError('Speech Recognition not supported in this browser');
-      isSupportedRef.current = false;
-      return false;
+  useEffect(() => {
+    if (!browserSupportsSpeechRecognition) {
+      setError('Speech Recognition is not supported in this browser.');
+    } else if (!isMicrophoneAvailable) {
+      // isMicrophoneAvailable might be false initially until permission is granted
     }
+  }, [browserSupportsSpeechRecognition, isMicrophoneAvailable]);
 
-    isSupportedRef.current = true;
-    const recognition = new SpeechRecognition();
-    
-    recognition.continuous = continuous;
-    recognition.interimResults = interimResults;
-    recognition.lang = language;
-
-    recognition.onstart = () => {
-      setIsListening(true);
-      setError(null);
-      setTranscript('');
-      setInterimTranscript('');
-    };
-
-    recognition.onresult = (event: any) => {
-      let interim = '';
-      let final = '';
-
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript;
-
-        if (event.results[i].isFinal) {
-          final += transcript + ' ';
-        } else {
-          interim += transcript;
-        }
-      }
-
-      setInterimTranscript(interim);
-      if (final) {
-        setTranscript(prev => prev + final);
-      }
-    };
-
-    recognition.onerror = (event: any) => {
-      const errorMessage = event.error === 'no-speech' 
-        ? 'No speech detected. Please try again.'
-        : event.error;
-      setError(errorMessage);
-      console.error('Speech recognition error:', event.error);
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-    };
-
-    recognitionRef.current = recognition;
-    return true;
-  }, [language, continuous, interimResults]);
-
-  const startListening = useCallback(() => {
-    if (!isSupportedRef.current) {
-      initializeRecognition();
-    }
-
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.start();
-      } catch (err) {
-        console.error('Error starting recognition:', err);
-      }
-    } else {
-      toast.error('Speech recognition not available');
-    }
-  }, [initializeRecognition]);
-
-  const stopListening = useCallback(() => {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch (err) {
-        console.error('Error stopping recognition:', err);
-      }
-    }
-  }, []);
-
-  const resetTranscript = useCallback(() => {
-    setTranscript('');
-    setInterimTranscript('');
+  const startListening = () => {
     setError(null);
-  }, []);
+    SpeechRecognition.startListening({
+      continuous,
+      language
+    }).catch((err) => {
+      console.error("Failed to start listening:", err);
+      setError("Failed to start voice input. Please check microphone permissions.");
+    });
+  };
 
-  const toggleListening = useCallback(() => {
-    if (isListening) {
+  const stopListening = () => {
+    SpeechRecognition.stopListening();
+  };
+
+  const toggleListening = () => {
+    if (listening) {
       stopListening();
     } else {
       startListening();
     }
-  }, [isListening, startListening, stopListening]);
+  };
 
   return {
-    isListening,
+    isListening: listening,
     transcript,
-    interimTranscript,
+    interimTranscript: '',
     error,
-    isSupported: isSupportedRef.current,
+    isSupported: browserSupportsSpeechRecognition,
     startListening,
     stopListening,
     resetTranscript,
     toggleListening,
-    setTranscript,
+    setTranscript: (text: string | ((prev: string) => string)) => {
+      console.warn("setTranscript is not fully supported with react-speech-recognition directly.");
+    },
   };
 }
